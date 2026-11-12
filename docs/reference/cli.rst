@@ -448,11 +448,13 @@ fields
 
 ::
 
-    beet fields
+    beet fields [-t]
 
 Show the item and album metadata fields available for use in :doc:`query` and
 :doc:`pathformat`. The listing includes any template fields provided by plugins
 and any flexible attributes you've manually assigned to your items and albums.
+
+The ``-t`` (``--types``) option shows the type of each field next to its name.
 
 .. _config-cmd:
 

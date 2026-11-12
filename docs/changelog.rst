@@ -38,6 +38,8 @@ been dropped.
 New features
 ~~~~~~~~~~~~
 
+- :ref:`fields-cmd`: Add a ``-t / --types`` option to show the type of each
+  field next to its name.
 - :ref:`tunique` (``%tunique{}``): New path template function to disambiguate
   tracks within the same album that share the same title (e.g., identical-titled
   tracks on different discs). It has the same arguments as :ref:`%aunique

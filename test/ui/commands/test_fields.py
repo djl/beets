@@ -13,3 +13,13 @@ class FieldsTest(IOMixin, ItemInDBTestCase):
 
         assert len(items) == 0
         assert len(albums) == 0
+
+    def test_fields_types(self):
+        self.i.myflex = "x"
+        self.i.store()
+
+        output = self.run_with_output("fields", "--types")
+
+        assert "  title (String)\n" in output
+        assert "  added (DateType)\n" in output
+        assert "  myflex (Default)\n" in output
