@@ -192,6 +192,9 @@ query prints the path to any file in my library that's missing a track title:
 
     $ beet list -p title::^$
 
+The same works for multi-value fields: ``genres::^$`` finds items with no
+genres, and ``^genres::^$`` finds items with at least one.
+
 To search *all* fields using a regular expression, just prefix the expression
 with a single ``:``, like so:
 

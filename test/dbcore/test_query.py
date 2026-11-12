@@ -26,7 +26,7 @@ from beets.dbcore.query import (
     SubstringQuery,
     TrueQuery,
 )
-from beets.library import Item
+from beets.library import Item, parse_query_string
 from beets.test import _common
 from beets.test.helper import TestHelper
 
@@ -522,6 +522,41 @@ class TestQuery:
     )
     def test_value_type(self, lib, q, expected_titles):
         assert {i.title for i in lib.items(q)} == expected_titles
+
+
+class TestEmptyListField:
+    """Empty multi-value fields are stored as '' or, in rows that predate
+    the column, as NULL. Both must behave as empty in every query.
+    """
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def lib(cls, helper):
+        helper.add_item(title="rock", genres=["Rock"])
+        helper.add_item(title="empty", genres=[])
+        null = helper.add_item(title="null", genres=[])
+        with helper.lib.transaction() as tx:
+            tx.mutate("UPDATE items SET genres = NULL WHERE id = ?", (null.id,))
+        return helper.lib
+
+    @pytest.mark.parametrize(
+        "q, expected_titles",
+        [
+            ("genres::^$", ["empty", "null"]),
+            ("^genres::^$", ["rock"]),
+            ("genres:rock", ["rock"]),
+            ("^genres:rock", ["empty", "null"]),
+            ("genres::None", []),
+        ],
+    )
+    def test_query(self, lib, q, expected_titles):
+        assert sorted(i.title for i in lib.items(q)) == expected_titles
+
+        # The in-Python match (used e.g. by path format conditions) agrees.
+        query, _ = parse_query_string(q, Item)
+        assert [i.title for i in lib.items("title+") if query.match(i)] == (
+            expected_titles
+        )
 
 
 class TestDefaultSearchFields:

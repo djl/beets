@@ -92,6 +92,11 @@ Bug fixes
 - :doc:`plugins/missing`: Fix the documentation of the ``--release-types``
   command-line option and the ``release_types`` configuration option, which
   still used their old names. :bug:`7172`
+- Queries now treat empty multi-value fields (such as ``genres`` or
+  ``composers``) consistently, including those left unset in libraries created
+  before the field existed: ``genres::^$`` finds every item without genres, and
+  negated queries such as ``^genres:rock`` no longer leave out items whose field
+  is unset. Path format conditions match empty lists in the same way.
 - Metadata source plugins such as :doc:`plugins/musicbrainz` no longer print a
   full traceback at error level when a search fails because the service is
   unreachable. The error message is logged on its own, and the traceback is kept

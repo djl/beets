@@ -217,8 +217,10 @@ class StringFieldQuery(FieldQuery[P]):
         if not isinstance(value, list):
             value = [value]
 
+        # Match an empty list like an empty string, as stored in the database.
         return any(
-            cls.string_match(pattern, util.as_string(item)) for item in value
+            cls.string_match(pattern, util.as_string(item))
+            for item in value or [""]
         )
 
     @classmethod
@@ -622,7 +624,9 @@ class NotQuery(Query):
     def clause(self) -> tuple[str | None, Sequence[SQLiteType]]:
         clause, subvals = self.subquery.clause()
         if clause:
-            return f"not ({clause})", subvals
+            # A NULL comparison is not a match, so its negation must match:
+            # plain `not (NULL)` is NULL, which would drop the row.
+            return f"not coalesce(({clause}), 0)", subvals
         # If there is no clause, there is nothing to negate. All the logic
         # is handled by match() for slow queries.
         return clause, subvals

@@ -1235,6 +1235,8 @@ class Database:
 
     def add_functions(self, conn: sqlite3.Connection) -> None:
         def regexp(value: Any, pattern: str) -> bool:
+            if value is None:  # NULL is an empty value, not the string "None"
+                value = ""
             if isinstance(value, bytes):
                 value = value.decode()
             return re.search(pattern, str(value)) is not None
