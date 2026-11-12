@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from contextlib import contextmanager
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 import platformdirs
 
@@ -61,10 +61,10 @@ class Library(dbcore.Database):
             str | None,
             str | None,
             int | None,
-            Query | None,
+            Query | tuple[Query, Query] | None,
             tuple[str, ...],
         ],
-        tuple[int, str | None],
+        tuple[int, str | None] | tuple[int, str | None, dict[Any, int]],
     ]
     replacements: Replacements
     directory: Path

@@ -76,6 +76,7 @@ class ArtistInfo(TypedDict):
     artist_id: str
     artist_sort: str
     artist_credit: str
+    artistdisambig: str | None
     artists: list[str]
     artists_ids: list[str]
     artists_sort: list[str]
@@ -322,9 +323,12 @@ class MusicBrainzPlugin(
         artists_sort: list[str] = []
         artists_credit: list[str] = []
         artists_ids: list[str] = []
+        disambigs: list[str] = []
 
         for el in artist_credits:
             artists_ids.append(el["artist"]["id"])
+            if disambig := el["artist"].get("disambiguation"):
+                disambigs.append(disambig)
             alias = _preferred_alias(el["artist"].get("aliases", []))
             artist_object = alias or el["artist"]
             credit_artist_object = (
@@ -349,6 +353,7 @@ class MusicBrainzPlugin(
             "artist_id": artists_ids[0],
             "artist_sort": "".join(artist_sort_parts),
             "artist_credit": "".join(artist_credit_parts),
+            "artistdisambig": ", ".join(disambigs) or None,
             "artists": artists,
             "artists_ids": artists_ids,
             "artists_sort": artists_sort,
@@ -688,6 +693,7 @@ class MusicBrainzPlugin(
             info.artists_sort = [va_name]
             info.artist_credit = va_name
             info.artists_credit = [va_name]
+            info.artistdisambig = None
 
         # Release events.
         info.country, release_date = _preferred_release_event(release)

@@ -631,6 +631,10 @@ class ImportTask(BaseImportTask):
                 changes["mb_albumartistids"] = first.mb_artistids or [
                     first.mb_artistid
                 ]
+            if not first.albumartistdisambig and (
+                not first.albumartist or first.albumartist == first.artist
+            ):
+                changes["albumartistdisambig"] = first.artistdisambig
 
         # Apply new metadata.
         for item in self.items:

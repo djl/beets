@@ -82,6 +82,11 @@ New features
   can now use the ``lrclib.url`` option in the configuration file. :bug:`7118`
 - :doc:`plugins/autobpm`: Add ``-b``/``--start-bpm`` option to override
   ``beat_track_kwargs.start_bpm`` from the command line.
+- :ref:`arunique` (``%arunique{}``): Add artist disambiguation via new
+  ``artistdisambig`` and ``albumartistdisambig`` fields (populated by
+  MusicBrainz and Discogs), importer candidate disambiguation display, and the
+  ``%arunique{}`` path template function for disambiguating artists with
+  identical names across albums and singletons. :bug:`2047`
 
 Bug fixes
 ~~~~~~~~~

@@ -437,6 +437,26 @@ The defaults look like this:
 
 See :ref:`tunique` for more details.
 
+.. _config-arunique:
+
+arunique
+~~~~~~~~
+
+Like :ref:`config-aunique` above for albums, these options control the
+generation of a unique string to disambiguate distinct *artists* that share the
+same name across albums and singletons.
+
+The defaults look like this:
+
+::
+
+    arunique:
+        keys: albumartist
+        disambiguators: albumartistdisambig
+        bracket: '[]'
+
+See :ref:`arunique` for more details.
+
 .. _terminal_encoding:
 
 terminal_encoding

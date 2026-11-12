@@ -80,6 +80,7 @@ class ArtistInfo(TypedDict):
     artists_credit: list[str]
     artist_id: str
     artists_ids: list[str]
+    artistdisambig: str | None
     arrangers: list[str] | None
     composers: list[str] | None
     remixers: list[str] | None

@@ -192,6 +192,30 @@ It has the same arguments as the :ref:`%aunique <aunique>` template, but the
 default values are different. The default identifiers are ``title`` and the
 default disambiguators are ``disc track artist``.
 
+.. _arunique:
+
+Artist Disambiguation
+---------------------
+
+Different artists sometimes share the exact same name. Beets provides the
+``%arunique{}`` template to avoid placing homonymous artists in the same
+directory (for example, ``$albumartist%arunique{}/$album%aunique{}/$track
+$title``).
+
+Unlike ``%aunique{}``, ``%arunique{}`` groups albums and singletons into
+distinct artist entities (using ``mb_albumartistids`` / ``mb_albumartistid`` on
+albums and ``mb_artistids`` / ``mb_artistid`` on singletons, or
+``albumartistdisambig`` / ``artistdisambig`` when IDs are absent) so a single
+artist with multiple releases is never disambiguated against itself. A
+disambiguator field is only used if it has a consistent value across each
+artist's releases and distinguishes all colliding artists; otherwise, a
+per-artist number is used.
+
+It accepts the same ``keys``, ``disambiguators``, and ``bracket`` arguments as
+:ref:`%aunique <aunique>`, with defaults ``albumartist`` and
+``albumartistdisambig`` (automatically mapped to ``artist`` and
+``artistdisambig`` on singletons).
+
 Syntax Details
 --------------
 
@@ -240,6 +264,7 @@ Ordinary metadata:
   "White, Jack").
 - artist_credit: The track-specific `artist credit`_ name, which may be a
   variation of the artist's "canonical" name.
+- artistdisambig: The disambiguation comment for the track artist.
 - artists: The track artists as a multi-valued field.
 - album
 - albumartist: The artist for the entire album, which may be different from the
@@ -247,6 +272,7 @@ Ordinary metadata:
 - albumartists: The album artists as a multi-valued field.
 - albumartist_sort
 - albumartist_credit
+- albumartistdisambig: The disambiguation comment for the album artist.
 - genre
 - genres: The track genres as a multi-valued field.
 - arrangers: The track arrangers as a multi-valued field.

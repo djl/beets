@@ -166,6 +166,7 @@ class Info(AttrDict[Any]):
         artists: list[str] | None = None,
         artist_sort: str | None = None,
         artists_sort: list[str] | None = None,
+        artistdisambig: str | None = None,
         data_source: str | None = None,
         data_url: str | None = None,
         genres: list[str] | None = None,
@@ -181,6 +182,7 @@ class Info(AttrDict[Any]):
         self.artists_ids = artists_ids
         self.artist_sort = artist_sort
         self.artists_sort = artists_sort
+        self.artistdisambig = artistdisambig
         self.data_source = data_source
         self.data_url = data_url
         self.genres = genres
@@ -233,6 +235,7 @@ class AlbumInfo(Info):
         "artists_credit": "albumartists_credit",
         "artist_sort": "albumartist_sort",
         "artists_sort": "albumartists_sort",
+        "artistdisambig": "albumartistdisambig",
         "mediums": "disctotal",
         "releasegroup_id": "mb_releasegroupid",
         "va": "comp",
@@ -460,8 +463,16 @@ class TrackInfo(Info):
         # Do not inherit album artist_credit onto tracks. When artist_credit
         # mode is enabled, raw_data() uses artist_credit to rewrite artist, and
         # inheriting the album credit here would override albumartist fallback
-        # for tracks that have no track-level credit.
-        for k in raw_track.keys() - {"artist_credit"}:
+        # for tracks that have no track-level credit. Likewise, only inherit
+        # artistdisambig when the track refers to the same artist as the album.
+        same_artist = not raw_track.get("artist") or (
+            raw_track.get("artist") == album.get("artist")
+            and raw_track.get("artist_id") == album.get("artist_id")
+        )
+        skip_inherit = {"artist_credit"} | (
+            set() if same_artist else {"artistdisambig"}
+        )
+        for k in raw_track.keys() - skip_inherit:
             if not raw_track[k] and (v := album.get(k)):
                 track[k] = v
 

@@ -5,8 +5,11 @@ import pytest
 from beets import metadata_plugins
 from beets.autotag import (
     AlbumInfo,
+    AlbumMatch,
+    Distance,
     Source,
     TrackInfo,
+    TrackMatch,
     assign_items,
     tag_album,
     tag_item,
@@ -230,3 +233,32 @@ class TestTagMultipleDataSources:
         proposal = tag_item(source)
 
         self.check_proposal(proposal)
+
+
+class TestDisambigString:
+    def test_album_disambig_includes_artistdisambig_and_omits_empty(self):
+        match = AlbumMatch(
+            Distance(),
+            AlbumInfo(
+                tracks=[],
+                data_source="MusicBrainz",
+                year=1993,
+                albumdisambig="",
+                artistdisambig="UK techno artist",
+            ),
+            {},
+        )
+        assert match.disambig_string == "MusicBrainz, 1993, UK techno artist"
+
+    def test_singleton_disambig_includes_artistdisambig(self):
+        match = TrackMatch(
+            Distance(),
+            TrackInfo(
+                data_source="Discogs",
+                index=1,
+                track_alt="A1",
+                artistdisambig="2",
+            ),
+            Item(),
+        )
+        assert match.disambig_string == "Discogs, Index 1, Track A1, 2"

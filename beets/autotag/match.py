@@ -136,7 +136,7 @@ class Match:
         data = {
             k: self.info[k] for k in self.disambig_fields
         } | self.base_disambig_data
-        return ", ".join(str(data[k]) for k in self.disambig_fields)
+        return ", ".join(str(v) for k in self.disambig_fields if (v := data[k]))
 
 
 @dataclass

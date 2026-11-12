@@ -1253,6 +1253,187 @@ class TestTrackDisambiguation(TestHelper, PathFormattingMixin):
         assert lib_items.call_count == 1
 
 
+class TestArtistDisambiguation(TestHelper, PathFormattingMixin):
+    @pytest.fixture(autouse=True)
+    def setup_paths(self, setup):
+        self.lib.directory = Path("/base")
+        self.lib.path_formats = [
+            ("default", "$albumartist%arunique{}/$album/$title"),
+            ("singleton:true", "Singletons/$artist%arunique{}/$title"),
+        ]
+
+    def _add_album(
+        self,
+        albumartist="Genesis",
+        album="Album",
+        mb_albumartistid="",
+        albumartistdisambig="",
+        country="",
+        year=2000,
+    ):
+        t = item(
+            artist=albumartist,
+            albumartist=albumartist,
+            album=album,
+            mb_artistid=mb_albumartistid,
+            mb_albumartistid=mb_albumartistid,
+            artistdisambig=albumartistdisambig,
+            albumartistdisambig=albumartistdisambig,
+            country=country,
+            year=year,
+        )
+        self.lib.add_album([t])
+        return t
+
+    def test_single_artist_multiple_albums_not_disambiguated(self):
+        t1 = self._add_album(
+            album="Trespass",
+            mb_albumartistid="mbid-uk",
+            albumartistdisambig="UK rock band",
+        )
+        t2 = self._add_album(
+            album="Foxtrot",
+            mb_albumartistid="mbid-uk",
+            albumartistdisambig="UK rock band",
+        )
+
+        self._assert_dest(b"/base/Genesis/Trespass/the title", t1)
+        self._assert_dest(b"/base/Genesis/Foxtrot/the title", t2)
+
+    def test_homonymous_artists_disambiguated_across_multiple_albums(self):
+        t_uk1 = self._add_album(
+            album="Trespass",
+            mb_albumartistid="mbid-uk",
+            albumartistdisambig="UK rock band",
+        )
+        t_uk2 = self._add_album(
+            album="Foxtrot",
+            mb_albumartistid="mbid-uk",
+            albumartistdisambig="UK rock band",
+        )
+        t_co = self._add_album(
+            album="Genesis",
+            mb_albumartistid="mbid-co",
+            albumartistdisambig="Colombian band",
+        )
+
+        self._assert_dest(
+            b"/base/Genesis [UK rock band]/Trespass/the title", t_uk1
+        )
+        self._assert_dest(
+            b"/base/Genesis [UK rock band]/Foxtrot/the title", t_uk2
+        )
+        self._assert_dest(
+            b"/base/Genesis [Colombian band]/Genesis/the title", t_co
+        )
+
+    def test_one_empty_disambiguator_omits_suffix(self):
+        t_uk = self._add_album(
+            album="Foxtrot", mb_albumartistid="mbid-uk", albumartistdisambig=""
+        )
+        t_co = self._add_album(
+            album="Genesis",
+            mb_albumartistid="mbid-co",
+            albumartistdisambig="Colombian band",
+        )
+
+        self._assert_dest(b"/base/Genesis/Foxtrot/the title", t_uk)
+        self._assert_dest(
+            b"/base/Genesis [Colombian band]/Genesis/the title", t_co
+        )
+
+    def test_inconsistent_album_field_skipped_and_falls_back_to_consistent(
+        self,
+    ):
+        t_uk1 = self._add_album(
+            album="Trespass",
+            mb_albumartistid="mbid-uk",
+            year=1970,
+            country="GB",
+        )
+        t_uk2 = self._add_album(
+            album="Foxtrot", mb_albumartistid="mbid-uk", year=1972, country="GB"
+        )
+        t_co = self._add_album(
+            album="Genesis", mb_albumartistid="mbid-co", year=1974, country="CO"
+        )
+        self._setf("$albumartist%arunique{albumartist,year country}/$album")
+
+        self._assert_dest(b"/base/Genesis [GB]/Trespass", t_uk1)
+        self._assert_dest(b"/base/Genesis [GB]/Foxtrot", t_uk2)
+        self._assert_dest(b"/base/Genesis [CO]/Genesis", t_co)
+
+    def test_fallback_ranks_per_entity_not_per_album(self):
+        t1 = self._add_album(album="A1", mb_albumartistid="mbid-1")
+        t2 = self._add_album(album="A2", mb_albumartistid="mbid-1")
+        t3 = self._add_album(album="B1", mb_albumartistid="mbid-2")
+
+        self._assert_dest(b"/base/Genesis [1]/A1/the title", t1)
+        self._assert_dest(b"/base/Genesis [1]/A2/the title", t2)
+        self._assert_dest(b"/base/Genesis [2]/B1/the title", t3)
+
+    def test_cross_scope_album_and_singleton(self):
+        t_album = self._add_album(
+            album="Foxtrot",
+            mb_albumartistid="mbid-uk",
+            albumartistdisambig="UK rock band",
+        )
+        s_same = item(
+            artist="Genesis",
+            albumartist="",
+            mb_artistid="mbid-uk",
+            artistdisambig="UK rock band",
+        )
+        self.lib.add(s_same)
+
+        self._assert_dest(b"/base/Genesis/Foxtrot/the title", t_album)
+        self._assert_dest(b"/base/Singletons/Genesis/the title", s_same)
+
+        s_other = item(
+            artist="Genesis",
+            albumartist="",
+            mb_artistid="mbid-co",
+            artistdisambig="Colombian band",
+        )
+        self.lib.add(s_other)
+
+        self._assert_dest(
+            b"/base/Genesis [UK rock band]/Foxtrot/the title", t_album
+        )
+        self._assert_dest(
+            b"/base/Singletons/Genesis [UK rock band]/the title", s_same
+        )
+        self._assert_dest(
+            b"/base/Singletons/Genesis [Colombian band]/the title", s_other
+        )
+
+    def test_untagged_multiple_albums_not_split_unless_disambig_set(self):
+        t1 = self._add_album(album="A1")
+        t2 = self._add_album(album="A2")
+        self._assert_dest(b"/base/Genesis/A1/the title", t1)
+        self._assert_dest(b"/base/Genesis/A2/the title", t2)
+
+        album2 = self.lib.get_album(t2)
+        album2.albumartistdisambig = "Other"
+        album2.store()
+        self._assert_dest(b"/base/Genesis/A1/the title", t1)
+        self._assert_dest(b"/base/Genesis [Other]/A2/the title", t2)
+
+    def test_custom_brackets(self):
+        t1 = self._add_album(
+            album="Foxtrot",
+            mb_albumartistid="mbid-uk",
+            albumartistdisambig="UK",
+        )
+        self._add_album(
+            album="Genesis",
+            mb_albumartistid="mbid-co",
+            albumartistdisambig="CO",
+        )
+        self._setf("$albumartist%arunique{albumartist,albumartistdisambig,()}")
+        self._assert_dest(b"/base/Genesis (UK)", t1)
+
+
 class TestPluginDestination(TestHelper, PathFormattingMixin):
     @pytest.fixture(autouse=True)
     def item(self, setup):

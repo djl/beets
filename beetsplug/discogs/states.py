@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from . import DiscogsPlugin
     from .types import Artist, Track, TracklistInfo
 
-DISAMBIGUATION_RE = re.compile(r" \(\d+\)")
+DISAMBIGUATION_RE = re.compile(r" \((\d+)\)")
 
 
 @dataclass
@@ -48,6 +48,7 @@ class ArtistState:
         credit: str
         join: str
         role: str
+        disambig: str = ""
 
         def __hash__(self) -> int:
             return hash(self.id)
@@ -108,6 +109,13 @@ class ArtistState:
                 self.strip_disambiguation(anv if self.use_credit_anv else name),
                 a["join"].strip(),
                 a["role"].lower(),
+                (
+                    m.group(1)
+                    if self.should_strip_disambiguation
+                    and a["name"] != "Various"
+                    and (m := DISAMBIGUATION_RE.search(a["name"]))
+                    else ""
+                ),
             )
             for a in self.raw_artists
             if (
@@ -153,6 +161,12 @@ class ArtistState:
     def artist_credit(self) -> str:
         """Return the fully rendered artist credit string."""
         return self.join_artists("credit")
+
+    @property
+    def artistdisambig(self) -> str | None:
+        """Return disambiguation suffixes stripped from main artists."""
+        disambigs = [a.disambig for a in self.main_artists if a.disambig]
+        return ", ".join(disambigs) or None
 
     @property
     def lyricists(self) -> list[str] | None:

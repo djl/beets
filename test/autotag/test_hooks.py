@@ -495,3 +495,56 @@ class TestAttrDictCachedPropertyMasking:
     def test_existing_dict_key_returns_value(self):
         obj = AttrDict[str]({"title": "ok"})
         assert obj.title == "ok"
+
+
+class TestArtistDisambigHooks:
+    def test_album_artistdisambig_maps_and_does_not_bleed_to_guest_track(
+        self, config
+    ):
+        t_same = TrackInfo(title="t1")
+        t_guest = TrackInfo(
+            title="t2", artist="Guest Artist", artist_id="guest-id"
+        )
+        t_homonym = TrackInfo(
+            title="t3", artist="Genesis", artist_id="other-genesis-id"
+        )
+        album_info = AlbumInfo(
+            tracks=[t_same, t_guest, t_homonym],
+            album="Foxtrot",
+            artist="Genesis",
+            artist_id="uk-genesis-id",
+            artistdisambig="UK rock band",
+            data_source="MusicBrainz",
+            year=1972,
+        )
+        items = [Item(), Item(), Item()]
+        match = AlbumMatch(
+            Distance(), album_info, dict(zip(items, album_info.tracks))
+        )
+        match.apply_metadata()
+
+        assert items[0].albumartistdisambig == "UK rock band"
+        assert items[0].artistdisambig == "UK rock band"
+        assert items[1].albumartistdisambig == "UK rock band"
+        assert items[1].artistdisambig == ""
+        assert items[2].albumartistdisambig == "UK rock band"
+        assert items[2].artistdisambig == ""
+        assert match.disambig_string == "MusicBrainz, 1972, UK rock band"
+
+    def test_disambig_string_omits_empty_fields(self, config):
+        album_info = AlbumInfo(tracks=[], data_source="MusicBrainz", year=2020)
+        album_match = AlbumMatch(Distance(), album_info, {})
+        assert album_match.disambig_string == "MusicBrainz, 2020"
+
+        track_info = TrackInfo(
+            title="Song",
+            data_source="MusicBrainz",
+            index=1,
+            track_alt="A1",
+            artistdisambig="Colombian band",
+        )
+        track_match = TrackMatch(Distance(), track_info, Item())
+        assert (
+            track_match.disambig_string
+            == "MusicBrainz, Index 1, Track A1, Colombian band"
+        )

@@ -326,10 +326,12 @@ class TestStripDisambiguation(DiscogsTestMixin):
         assert album_info.artist == "ARTIST NAME & OTHER ARTIST"
         assert album_info.artists == ["ARTIST NAME", "OTHER ARTIST"]
         assert album_info.artists_ids == ["321", "322"]
+        assert album_info.artistdisambig == "2, 5"
         assert album_info.tracks[0].artist == "TEST ARTIST"
         assert album_info.tracks[0].artists == ["TEST ARTIST"]
         assert album_info.tracks[0].artist_id == "11146"
         assert album_info.tracks[0].artists_ids == ["11146"]
+        assert album_info.tracks[0].artistdisambig == "5"
         assert album_info.label == "LABEL NAME"
 
     @pytest.mark.parametrize("plugin_config", [{"strip_disambiguation": False}])
@@ -337,8 +339,10 @@ class TestStripDisambiguation(DiscogsTestMixin):
         """Test disabling disambiguation removal from all disambiguated fields."""
         assert album_info.artist == "ARTIST NAME (2) & OTHER ARTIST (5)"
         assert album_info.artists == ["ARTIST NAME (2)", "OTHER ARTIST (5)"]
+        assert album_info.artistdisambig is None
         assert album_info.tracks[0].artist == "TEST ARTIST (5)"
         assert album_info.tracks[0].artists == ["TEST ARTIST (5)"]
+        assert album_info.tracks[0].artistdisambig is None
         assert album_info.label == "LABEL NAME (5)"
 
 
@@ -883,6 +887,7 @@ def test_va_buildartistinfo(config):
         "artists_ids": ["1"],
         "artist_credit": "VARIOUS ARTISTS",
         "artists_credit": ["VARIOUS ARTISTS"],
+        "artistdisambig": None,
         "arrangers": None,
         "composers": None,
         "remixers": None,

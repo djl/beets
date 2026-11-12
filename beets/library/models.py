@@ -296,6 +296,7 @@ class Album(LibModel):
         "albumartists_credit",
         "albumartist_sort",
         "albumartists_sort",
+        "albumartistdisambig",
         "albumdisambig",
         "albumstatus",
         "albumtype",
@@ -683,6 +684,7 @@ class Item(LibModel):
         "artist",
         "artist_credit",
         "artist_sort",
+        "artistdisambig",
         "artists",
         "artists_credit",
         "artists_ids",
@@ -1307,6 +1309,22 @@ def _int_arg(s: str) -> int:
     return int(s.strip())
 
 
+ALBUM_TO_ITEM_ARTIST_FIELD = {
+    "albumartist": "artist",
+    "albumartists": "artists",
+    "albumartist_sort": "artist_sort",
+    "albumartists_sort": "artists_sort",
+    "albumartist_credit": "artist_credit",
+    "albumartists_credit": "artists_credit",
+    "albumartistdisambig": "artistdisambig",
+    "mb_albumartistid": "mb_artistid",
+    "mb_albumartistids": "mb_artistids",
+}
+ITEM_TO_ALBUM_ARTIST_FIELD = {
+    v: k for k, v in ALBUM_TO_ITEM_ARTIST_FIELD.items()
+}
+
+
 class DefaultTemplateFunctions:
     """A container class for the default functions provided to path
     templates.
@@ -1539,6 +1557,188 @@ class DefaultTemplateFunctions:
             scope_id=album_id,
         )
 
+    def tmpl_arunique(
+        self,
+        keys: str | None = None,
+        disam: str | None = None,
+        bracket: str | None = None,
+    ) -> str:
+        """Generate a string that is guaranteed to be unique among distinct
+        artists in the library who share the same set of keys.
+        """
+        lib = self.lib
+        if not self.item or not lib:
+            return ""
+
+        resolved_keys = keys or beets.config["arunique"]["keys"].as_str()
+        keys_list = resolved_keys.split() or ["albumartist"]
+        item_only_fields = Item._field_names - Album.item_keys
+        track_scoped = bool(set(keys_list) & item_only_fields)
+
+        if isinstance(self.item, Album):
+            db_obj: LibModel = self.item
+            memo_name = "arunique:album"
+        elif self.item.album_id is not None and not track_scoped:
+            if not (album := lib.get_album(self.item.album_id)):
+                return ""
+            db_obj = album
+            memo_name = "arunique:album"
+        else:
+            db_obj = self.item
+            memo_name = "arunique:item"
+
+        if (obj_id := db_obj.id) is None:
+            return ""
+
+        if bracket is None:
+            bracket = beets.config["arunique"]["bracket"].as_str()
+        memokey = self._tmpl_unique_memokey(
+            memo_name, keys, disam, bracket, obj_id
+        )
+        if (memoval := lib._memotable.get(memokey)) is not None:
+            return memoval
+
+        disam_str = disam or beets.config["arunique"]["disambiguators"].as_str()
+        disam_list = disam_str.split()
+        bracket_l, bracket_r = self._parse_brackets(bracket)
+
+        def album_field(field: str) -> str:
+            return ITEM_TO_ALBUM_ARTIST_FIELD.get(field, field)
+
+        def item_field(field: str) -> str:
+            return ALBUM_TO_ITEM_ARTIST_FIELD.get(field, field)
+
+        def model_field(obj: LibModel, field: str) -> str:
+            if isinstance(obj, Album):
+                return album_field(field)
+            if obj.album_id is not None and field in Album.item_keys:
+                return field
+            return item_field(field)
+
+        def normalized(obj: LibModel, field: str) -> str:
+            return self._normalized_field(lib, obj, model_field(obj, field))
+
+        def entity_id(obj: LibModel) -> tuple[str, Any]:
+            if ids := obj.get(model_field(obj, "mb_albumartistids")):
+                return ("id", tuple(ids))
+            if aid := obj.get(model_field(obj, "mb_albumartistid")):
+                return ("id", (aid,))
+            return ("disambig", normalized(obj, "albumartistdisambig"))
+
+        canon_keys = [album_field(k) for k in keys_list]
+        canon_disam = [album_field(d) for d in disam_list]
+        canon_keys_str = " ".join(canon_keys)
+        canon_disam_str = " ".join(canon_disam)
+        raw_values = [db_obj.get(model_field(db_obj, k)) for k in canon_keys]
+        album_query = dbcore.AndQuery(
+            [
+                Album.field_query(album_field(k), v, dbcore.MatchQuery)
+                for k, v in zip(canon_keys, raw_values)
+            ]
+        )
+        item_subqueries: list[dbcore.Query] = [
+            Item.field_query(item_field(k), v, dbcore.MatchQuery)
+            for k, v in zip(canon_keys, raw_values)
+        ]
+        if not (isinstance(db_obj, Item) and db_obj.album_id is not None):
+            item_subqueries.append(dbcore.query.NoneQuery("album_id"))
+        item_query = dbcore.AndQuery(item_subqueries)
+
+        key_values = tuple(normalized(db_obj, k) for k in canon_keys)
+        query_identity = (album_query, item_query)
+        groupkey = (
+            "arunique",
+            canon_keys_str,
+            canon_disam_str,
+            None,
+            query_identity,
+            key_values,
+        )
+        if (group := lib._group_memotable.get(groupkey)) is None:
+            candidates: list[LibModel] = [
+                *lib.albums(album_query),
+                *lib.items(item_query),
+            ]
+            collision_groups: dict[tuple[str, ...], list[LibModel]] = {}
+            for cand in candidates:
+                cand_key = tuple(normalized(cand, k) for k in canon_keys)
+                collision_groups.setdefault(cand_key, []).append(cand)
+
+            for cand_key, ambiguous_objs in collision_groups.items():
+                entities: dict[tuple[str, Any], list[LibModel]] = {}
+                for obj in ambiguous_objs:
+                    entities.setdefault(entity_id(obj), []).append(obj)
+
+                disambiguator: str | None = None
+                ranks: dict[Any, int] = {}
+                if len(entities) > 1:
+                    for candidate in canon_disam:
+                        entity_values: set[str] = set()
+                        consistent = True
+                        for members in entities.values():
+                            vals = {normalized(m, candidate) for m in members}
+                            if len(vals) != 1:
+                                consistent = False
+                                break
+                            entity_values.update(vals)
+                        if consistent and len(entity_values) == len(entities):
+                            disambiguator = candidate
+                            break
+                    if disambiguator is None:
+                        ordered = sorted(
+                            entities,
+                            key=lambda eid: min(
+                                (0 if isinstance(o, Album) else 1, o.id)
+                                for o in entities[eid]
+                            ),
+                        )
+                        ranks = {eid: idx for idx, eid in enumerate(ordered, 1)}
+
+                lib._group_memotable[
+                    (
+                        "arunique",
+                        canon_keys_str,
+                        canon_disam_str,
+                        None,
+                        query_identity,
+                        cand_key,
+                    )
+                ] = (len(entities), disambiguator, ranks)
+
+            group = lib._group_memotable.get(groupkey, (0, None, {}))
+
+        assert len(group) == 3
+        entity_count, disambiguator, ranks = group
+        if entity_count <= 1:
+            lib._memotable[memokey] = ""
+            return ""
+
+        if disambiguator is None:
+            rank = ranks.get(entity_id(db_obj), 1)
+            res = f" {bracket_l}{rank}{bracket_r}"
+            lib._memotable[memokey] = res
+            return res
+
+        disam_value = db_obj.formatted(for_path=True).get(
+            model_field(db_obj, disambiguator)
+        )
+        res = f" {bracket_l}{disam_value}{bracket_r}" if disam_value else ""
+        lib._memotable[memokey] = res
+        return res
+
+    @staticmethod
+    def _parse_brackets(bracket: str) -> tuple[str, str]:
+        if len(bracket) == 2:
+            return bracket[0], bracket[1]
+        return "", ""
+
+    @staticmethod
+    def _normalized_field(lib: Library, item: LibModel, field: str) -> str:
+        value = item.formatted(for_path=True).get(field, "")
+        if beets.config["asciify_paths"]:
+            value = util.asciify_path(value)
+        return util.sanitize_path(value, lib.replacements)
+
     def _tmpl_unique_memokey(
         self,
         name: str | None,
@@ -1603,19 +1803,10 @@ class DefaultTemplateFunctions:
         keys_list = keys.split()
         disam_list = disam.split()
 
-        # Assign a left and right bracket or leave blank if argument is empty.
-        if len(bracket) == 2:
-            bracket_l = bracket[0]
-            bracket_r = bracket[1]
-        else:
-            bracket_l = ""
-            bracket_r = ""
+        bracket_l, bracket_r = self._parse_brackets(bracket)
 
         def normalized_field(item: LibModel, field: str) -> str:
-            value = item.formatted(for_path=True).get(field)
-            if beets.config["asciify_paths"]:
-                value = util.asciify_path(value)
-            return util.sanitize_path(value, lib.replacements)
+            return self._normalized_field(lib, item, field)
 
         # Every member of a collision group reaches the same conclusion about
         # which disambiguator to use, so compute it once per group.
@@ -1668,6 +1859,7 @@ class DefaultTemplateFunctions:
             # Unsaved key changes can leave the current item outside the query.
             group = lib._group_memotable.get(groupkey, (0, None))
 
+        assert len(group) == 2
         ambiguous_count, disambiguator = group
 
         # No disambiguation is needed for zero or one matching item.

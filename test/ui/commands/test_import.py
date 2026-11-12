@@ -110,7 +110,6 @@ class ShowChangeTestCase(IOMixin, BeetsTestCase):
   Match (90.0%):
   the artist - café
   ≠ album, artist
-  None, None, None, None, None, None, None
   ≠ Artist: another artist with a very very very very
     very very very very very very long name
    -> the artist
@@ -134,7 +133,6 @@ class ShowChangeTestCase(IOMixin, BeetsTestCase):
   Match (90.0%):
   the artist - café
   ≠ album, artist
-  None, None, None, None, None, None, None
   ≠ Artist: another artist -> the artist              
             with a very                               
             very very very                            

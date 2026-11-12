@@ -78,6 +78,7 @@ class TestUtils:
             "artist_id": "00000000-0000-0000-0000-000000000001",
             "artist_sort": "Artist, The",
             "artist_credit": "Artist Credit",
+            "artistdisambig": None,
             "artists": ["Artist"],
             "artists_ids": ["00000000-0000-0000-0000-000000000001"],
             "artists_sort": ["Artist, The"],
@@ -95,6 +96,7 @@ class TestUtils:
             "artist_id": "00000000-0000-0000-0000-000000000001",
             "artist_sort": "Artist, The AND Other Artist, The",
             "artist_credit": "Artist Credit AND Other Artist Credit",
+            "artistdisambig": None,
             "artists": ["Artist", "Other Artist"],
             "artists_ids": [
                 "00000000-0000-0000-0000-000000000001",
@@ -103,6 +105,30 @@ class TestUtils:
             "artists_sort": ["Artist, The", "Other Artist, The"],
             "artists_credit": ["Artist Credit", "Other Artist Credit"],
         }
+
+    def test_artist_disambiguation(self):
+        single = [
+            artist_credit_factory(
+                artist__name="Genesis", artist__disambiguation="UK rock band"
+            )
+        ]
+        multi = [
+            artist_credit_factory(
+                artist__name="Common",
+                artist__disambiguation="US rapper",
+                joinphrase=" & ",
+            ),
+            artist_credit_factory(artist__name="John Legend", artist__index=2),
+        ]
+
+        plugin = MusicBrainzPlugin()
+        assert (
+            plugin._parse_artist_credits(single)["artistdisambig"]
+            == "UK rock band"
+        )
+        assert (
+            plugin._parse_artist_credits(multi)["artistdisambig"] == "US rapper"
+        )
 
     @pytest.mark.parametrize(
         "languages_config, expected_alias_name",
@@ -242,6 +268,7 @@ class TestParseRecording(MusicBrainzPluginTestMixin):
             "artist_credit": "Recording Artist Credit",
             "artist_id": "00000000-0000-0000-0000-000000000001",
             "artist_sort": "Recording Artist, The",
+            "artistdisambig": None,
             "artists": ["Recording Artist"],
             "artists_credit": ["Recording Artist Credit"],
             "artists_ids": ["00000000-0000-0000-0000-000000000001"],
@@ -527,6 +554,7 @@ class TestParseRelease(MusicBrainzPluginTestMixin):
             "artist_credit": "Artist Credit",
             "artist_id": "00000000-0000-0000-0000-000000000011",
             "artist_sort": "Artist, The",
+            "artistdisambig": None,
             "artists": ["Artist"],
             "artists_credit": ["Artist Credit"],
             "artists_ids": ["00000000-0000-0000-0000-000000000011"],
@@ -566,6 +594,7 @@ class TestParseRelease(MusicBrainzPluginTestMixin):
                     "artist_credit": "Recording Artist Credit",
                     "artist_id": "00000000-0000-0000-0000-000000000001",
                     "artist_sort": "Recording Artist, The",
+                    "artistdisambig": None,
                     "artists": ["Recording Artist"],
                     "artists_credit": ["Recording Artist Credit"],
                     "artists_ids": ["00000000-0000-0000-0000-000000000001"],
@@ -607,11 +636,16 @@ class TestParseRelease(MusicBrainzPluginTestMixin):
     def test_detect_various_artists(self, mb):
         release = release_factory(
             artist_credit=[
-                artist_credit_factory(artist__id=musicbrainz.VARIOUS_ARTISTS_ID)
+                artist_credit_factory(
+                    artist__id=musicbrainz.VARIOUS_ARTISTS_ID,
+                    artist__disambiguation="add compilations to this artist",
+                )
             ]
         )
 
-        assert mb.album_info(release).va
+        info = mb.album_info(release)
+        assert info.va
+        assert info.artistdisambig is None
 
     def test_missing_language(self, mb):
         release = release_factory(text_representation__language=None)
