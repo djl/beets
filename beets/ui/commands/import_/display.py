@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from functools import cached_property, singledispatch
 from typing import TYPE_CHECKING
 
-from beets import config, ui
+from beets import config, plugins, ui
 from beets.autotag import AlbumMatch, Source, TrackInfo, TrackMatch
 from beets.util import displayable_path
 from beets.util.color import colorize
@@ -117,6 +117,12 @@ class Change:
                 self.print_layout(self.indent_detail, left, right)
             else:
                 ui.print_(f"{self.indent_detail}*", f"{type_}:", name_r)
+
+        for label, value, matched in plugins.match_details(
+            self.source, self.match
+        ):
+            prefix = "*" if matched else self.changed_prefix
+            ui.print_(f"{self.indent_detail}{prefix}", f"{label}:", value)
 
     def show(self) -> None:
         """Print out the change."""

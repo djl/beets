@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
     from confuse import Subview
 
-    from beets.autotag import AlbumInfo, TrackInfo
+    from beets.autotag import AlbumInfo, Match, Source, TrackInfo
     from beets.dbcore.db import FieldQueryType
     from beets.dbcore.types import Type
     from beets.importer import Action, ImportSession, ImportTask
@@ -286,6 +286,15 @@ class BeetsPlugin(metaclass=BeetsPluginMeta):
     def queries(self) -> dict[str, FieldQueryType]:
         """Return a dict mapping prefixes to Query subclasses."""
         return {}
+
+    def match_details(
+        self, source: Source, match: Match
+    ) -> Sequence[tuple[str, str, bool]]:
+        """Return extra ``(label, value, matched)`` lines for the import
+        prompt's match details, shown as ``* label: value`` when `matched`
+        and ``≠ label: value`` when not.
+        """
+        return ()
 
     def add_media_field(
         self, name: str, descriptor: mediafile.MediaField
@@ -594,6 +603,15 @@ def queries() -> dict[str, FieldQueryType]:
     return {
         p: q for plugin in find_plugins() for p, q in plugin.queries().items()
     }
+
+
+def match_details(source: Source, match: Match) -> list[tuple[str, str, bool]]:
+    """Return the match detail lines added by all loaded plugins."""
+    return [
+        d
+        for plugin in find_plugins()
+        for d in plugin.match_details(source, match)
+    ]
 
 
 def types(model_cls: type[AnyModel]) -> dict[str, Type]:

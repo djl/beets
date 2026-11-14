@@ -7,6 +7,7 @@ import pytest
 from beets import library
 from beets.autotag import AlbumInfo, AlbumMatch, Source, TrackInfo, distance
 from beets.exceptions import UserError
+from beets.plugins import BeetsPlugin
 from beets.test import _common
 from beets.test.helper import BeetsTestCase, IOMixin
 from beets.ui.commands.import_ import paths_from_logfile
@@ -153,6 +154,18 @@ class ShowChangeTestCase(IOMixin, BeetsTestCase):
             very very very                         
             long name                              
 """  # noqa: W291
+        )
+
+    def test_plugin_match_details(self):
+        class DiscIdPlugin(BeetsPlugin):
+            def match_details(self, source, match):
+                return [("DiscID", "abc", True), ("Barcode", "123", False)]
+
+        with patch("beets.plugins.find_plugins", return_value=[DiscIdPlugin()]):
+            msg = self._show_change()
+        assert (
+            "  ≠ Album: another album -> café\n  * DiscID: abc\n  ≠ Barcode: 123\n"
+            in msg
         )
 
 

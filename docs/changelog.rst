@@ -256,6 +256,9 @@ For plugin developers
 - Import prompt choice callbacks can now read the candidate on screen from
   ``task.selected_match``, including one picked by number from the candidate
   list. It is ``None`` while the candidate list itself is shown.
+- Plugins can add lines to the import prompt's match details, below the artist
+  and album, by overriding the new ``BeetsPlugin.match_details`` hook to return
+  ``(label, value, matched)`` tuples.
 
 Other changes
 ~~~~~~~~~~~~~

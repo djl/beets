@@ -101,6 +101,18 @@ automatically by the beets core, but you can customize weighting by overriding:
 This is optional, if not overridden, both methods return a constant distance of
 `0.5`.
 
+Any plugin can also add lines to the match details the import prompt shows for
+a candidate, below its artist and album, by overriding
+``BeetsPlugin.match_details(source, match)``. It returns ``(label, value,
+matched)`` tuples, shown as ``* label: value`` when ``matched`` is true and
+``≠ label: value`` when not:
+
+.. code-block:: python
+
+    def match_details(self, source, match):
+        matched = match.info.album_id in self.discid_releases
+        return [("DiscID", self.discid, matched)]
+
 ID-based lookups
 ----------------
 
