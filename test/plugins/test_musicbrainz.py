@@ -714,6 +714,17 @@ class TestParseRelease(MusicBrainzPluginTestMixin):
             == expected_artist_credit["track_artists_credit"]
         )
 
+    def test_credit_matching_artist_name_uses_alias(self, config, mb):
+        config["import"]["languages"] = ["en"]
+        release = release_factory(
+            artist_credit=[artist_credit_factory(name="Artist")]
+        )
+
+        d = mb.album_info(release)
+
+        assert d.artist_credit == "Artist Alias en"
+        assert d.artists_credit == ["Artist Alias en"]
+
     def test_ensure_complete_recordings(self, monkeypatch, mb):
         titles = ["Recording", "Other Recording"]
         initial_recordings = [

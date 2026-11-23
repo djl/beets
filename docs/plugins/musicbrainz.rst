@@ -155,7 +155,9 @@ Default
 .. conf:: aliases_as_credits
     :default: no
 
-    Use the "aliases" data from MusicBrainz as the value for ``*_credit`` fields.
+    Use the "aliases" data from MusicBrainz as the value for ``*_credit`` fields,
+    even when the release credits the artist under a different name. A credit
+    that is just the artist's own name always uses the preferred alias.
 
 .. include:: ./shared_metadata_source_config.rst
 

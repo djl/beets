@@ -327,8 +327,16 @@ class MusicBrainzPlugin(
             artists_ids.append(el["artist"]["id"])
             alias = _preferred_alias(el["artist"].get("aliases", []))
             artist_object = alias or el["artist"]
+            # A credit equal to the artist's own name isn't a "credited as"
+            # name, so alias it like the artist (matches pre-JSON behaviour)
             credit_artist_object = (
-                alias if (alias and self.aliases_as_credits) else el
+                alias
+                if alias
+                and (
+                    self.aliases_as_credits
+                    or el["name"] == el["artist"]["name"]
+                )
+                else el
             )
 
             joinphrase = el["joinphrase"]

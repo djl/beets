@@ -234,6 +234,11 @@ Bug fixes
   parent. Genres tied for the most votes are all kept (limited by ``count``)
   instead of an arbitrary one, and the vote results are logged at debug level.
   :bug:`6931`
+- :doc:`plugins/musicbrainz`: Use the preferred artist alias for
+  ``artist_credit`` and ``artists_credit`` (and their album counterparts) again
+  when the credited name is just the artist's own name. Credits under a
+  different name are still kept unless ``aliases_as_credits`` is enabled.
+  :bug:`6358`
 
 For plugin developers
 ~~~~~~~~~~~~~~~~~~~~~
