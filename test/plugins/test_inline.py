@@ -1,6 +1,8 @@
 from typing import ClassVar
+from unittest.mock import patch
 
 from beets import plugins
+from beets.library import Album
 from beets.test.helper import PluginTestHelper
 from beetsplug.inline import InlinePlugin
 
@@ -90,3 +92,28 @@ class TestInlineRecursion(PluginTestHelper):
 
         item = self.add_item_fixture(track=3)
         assert func(item)
+
+    def test_inline_album_skips_unused_items(self):
+        plugin = InlinePlugin()
+        func = plugin.compile_inline(
+            "album + '!'", album=True, field_name="excited"
+        )
+
+        album = self.add_album_fixture()
+        album.album = "Album"
+        with patch.object(Album, "items") as items:
+            assert func(album) == "Album!"
+        items.assert_not_called()
+
+    def test_inline_sees_names_in_nested_scopes(self):
+        plugin = InlinePlugin()
+        func = plugin.compile_inline(
+            "return ', '.join(sorted({x.title for x in items}))",
+            album=True,
+            field_name="titles",
+        )
+
+        album = self.add_album_fixture(track_count=2)
+        assert func(album) == ", ".join(
+            sorted({i.title for i in album.items()})
+        )

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import traceback
+from types import CodeType
 from typing import TYPE_CHECKING, Any
 
 from beets import config
@@ -27,6 +28,17 @@ class InlineError(Exception):
         super().__init__(
             f"error in inline path field code:\n{code}\n{type(exc).__name__}: {exc}"
         )
+
+
+def _names(code: CodeType) -> set[str]:
+    """Return the global names `code` and its nested code objects (lambdas,
+    generator expressions, ...) may look up.
+    """
+    names = set(code.co_names)
+    for const in code.co_consts:
+        if isinstance(const, CodeType):
+            names |= _names(const)
+    return names
 
 
 def _compile_func(body: str, args: str = "") -> Callable[..., Any]:
@@ -95,14 +107,18 @@ class InlinePlugin(BeetsPlugin):
         else:
             is_expr = True
 
+        # Only fetch the fields the code uses: computing every field of the
+        # object on each evaluation is slow.
+        names = _names(code if is_expr else func.__code__)
+
         def _dict_for(obj: LibModel) -> JSONDict:
             out = {}
             for key in obj.keys(computed=False):
-                if key == field_name:
+                if key == field_name or key not in names:
                     continue
                 out[key] = obj._get(key)
 
-            if album:
+            if album and "items" in names:
                 out["items"] = list(obj.items())
             return out
 

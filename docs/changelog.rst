@@ -275,6 +275,9 @@ Other changes
   supported the lockfile kept a vulnerable ``soupsieve`` for those versions.
 - :doc:`plugins/spotify`: Correct the ``spotifysync`` long option to ``--force``
   and document selecting tracks with a query.
+- :doc:`plugins/inline`: Fields now only compute the values their code uses,
+  instead of every field of the item or album, which makes them much faster.
+  Album fields only fetch ``items`` if they use them.
 
 2.14.1 (September 17, 2026)
 ---------------------------
