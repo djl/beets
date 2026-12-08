@@ -43,6 +43,7 @@ Default
         data_source_mismatch_penalty: 0.5
         search_limit: 5
         aliases_as_credits: no
+        renumber_discs: no
 
 .. conf:: host
     :default: musicbrainz.org
@@ -156,6 +157,14 @@ Default
     :default: no
 
     Use the "aliases" data from MusicBrainz as the value for ``*_credit`` fields.
+
+.. conf:: renumber_discs
+    :default: no
+
+    Number the discs that remain after :ref:`ignored_media` drops some
+    consecutively from 1. For example, with ``DVD-Video`` ignored, the CD of a
+    DVD + CD release becomes disc 1 rather than disc 2. When off, discs keep their
+    position on the MusicBrainz release.
 
 .. include:: ./shared_metadata_source_config.rst
 

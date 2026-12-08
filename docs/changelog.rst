@@ -9,9 +9,11 @@ below!
 Unreleased
 ----------
 
-..
-    New features
-    ~~~~~~~~~~~~
+New features
+~~~~~~~~~~~~
+
+- :doc:`plugins/musicbrainz`: Add :conf:`plugins.musicbrainz:renumber_discs` to
+  number the discs left after ``match.ignored_media`` consecutively from 1.
 
 Bug fixes
 ~~~~~~~~~

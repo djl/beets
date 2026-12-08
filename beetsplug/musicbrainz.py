@@ -284,6 +284,7 @@ class MusicBrainzPlugin(
                 },
                 "extra_tags": [],
                 "aliases_as_credits": False,
+                "renumber_discs": False,
             }
         )
         # TODO: Remove in 3.0.0
@@ -652,7 +653,10 @@ class MusicBrainzPlugin(
             m for m in release["media"] if m["format"] not in self.ignored_media
         ]
         track_infos: list[TrackInfo] = []
-        for medium in valid_media:
+        renumber = self.config["renumber_discs"].get(bool)
+        for disc, medium in enumerate(valid_media, 1):
+            if renumber:
+                medium = {**medium, "position": disc}
             track_infos.extend(self.get_tracks_from_medium(medium))
 
         for index, track_info in enumerate(track_infos, 1):

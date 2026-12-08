@@ -495,6 +495,21 @@ class TestParseMedia(MusicBrainzPluginTestMixin):
 
         assert mb.album_info(release).mediums == 1
 
+    @pytest.mark.parametrize("renumber, expected_disc", [(False, 2), (True, 1)])
+    def test_renumber_discs(self, config, mb, renumber, expected_disc):
+        config["match"]["ignored_media"] = ["DVD-Video"]
+        mb.config["renumber_discs"] = renumber
+        release = release_factory(
+            media=[
+                medium_factory(format="DVD-Video", position=1),
+                medium_factory(position=2),
+            ]
+        )
+
+        assert {t.medium for t in mb.album_info(release).tracks} == {
+            expected_disc
+        }
+
 
 class TestParseRelease(MusicBrainzPluginTestMixin):
     def test_parse_release(self, config, mb):
