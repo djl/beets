@@ -20,6 +20,9 @@ Bug fixes
   row with a ``NULL`` value in one of the searched columns. The ``unidecode``
   SQLite function now passes ``NULL`` through instead of raising, which
   previously surfaced as a ``DBCustomFunctionError``.
+- :doc:`plugins/musicbrainz`: Media skipped by ``match.ignored_media`` no
+  longer count towards the album's ``disctotal``, so a CD+DVD release with the
+  DVD ignored is imported as a single-disc album.
 
 ..
     For plugin developers

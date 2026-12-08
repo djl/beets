@@ -665,7 +665,7 @@ class MusicBrainzPlugin(
             album_id=release["id"],
             tracks=track_infos,
             media=self._album_media({t.media for t in track_infos}),
-            mediums=len(release["media"]),
+            mediums=len(valid_media),
             data_source=self.data_source,
             data_url=urljoin(BASE_URL, f"release/{release['id']}"),
             barcode=release.get("barcode"),

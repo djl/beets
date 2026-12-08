@@ -487,6 +487,14 @@ class TestParseMedia(MusicBrainzPluginTestMixin):
         assert actual_titles == expected_titles
         assert all(t.medium_total == expected_medium_total for t in tracks)
 
+    def test_ignored_media_not_counted_in_mediums(self, config, mb):
+        config["match"]["ignored_media"] = ["DVD-Video"]
+        release = release_factory(
+            media=[medium_factory(), medium_factory(format="DVD-Video")]
+        )
+
+        assert mb.album_info(release).mediums == 1
+
 
 class TestParseRelease(MusicBrainzPluginTestMixin):
     def test_parse_release(self, config, mb):
